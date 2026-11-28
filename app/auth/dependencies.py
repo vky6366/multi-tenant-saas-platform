@@ -1,6 +1,10 @@
 from fastapi import Request, HTTPException, status
 from app.database.dynamodb import get_user_by_cognito_sub
+from fastapi import Depends
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
+from app.auth.jwt import verify_cognito_access_token
+bearer_scheme = HTTPBearer()
 
 async def get_current_user(request: Request):
     # 1. Get authenticated identity from server-side session
@@ -37,6 +41,31 @@ async def get_current_user(request: Request):
         )
 
     # 4. Return trusted user and tenant information
+    return {
+        "user_id": user["user_id"],
+        "email": user["email"],
+        "tenant_id": user["tenant_id"],
+        "role": user["role"]
+    }
+
+
+
+
+
+
+async def get_current_user_from_token(
+    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme)
+):
+    claims = verify_cognito_access_token(credentials.credentials)
+
+    user = get_user_by_cognito_sub(claims["sub"])
+
+    if not user or user.get("status") != "ACTIVE":
+        raise HTTPException(
+            status_code=403,
+            detail="User is not authorized"
+        )
+
     return {
         "user_id": user["user_id"],
         "email": user["email"],

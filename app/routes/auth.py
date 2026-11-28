@@ -3,6 +3,7 @@ from fastapi.responses import RedirectResponse
 from authlib.integrations.starlette_client import OAuth
 from app.auth.dependencies import get_current_user as resolve_current_user
 from fastapi import Depends
+from app.auth.dependencies import get_current_user_from_token
 
 from app.config import (
     COGNITO_CLIENT_ID,
@@ -65,8 +66,9 @@ async def auth_callback(request: Request):
         "user": {
             "sub": user["sub"],
             "email": user.get("email")
-        }
-    }
+        },
+        "access_token": token["access_token"]
+    }   
 
 
 @router.get("/me")
@@ -99,5 +101,14 @@ async def get_profile(
 ):
     return {
         "message": "Authenticated user profile",
+        "user": current_user
+    }
+
+@router.get("/jwt-test")
+async def jwt_test(
+    current_user: dict = Depends(get_current_user_from_token)
+):
+    return {
+        "message": "JWT validation successful",
         "user": current_user
     }
