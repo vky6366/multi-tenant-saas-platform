@@ -1,10 +1,10 @@
 import os
 import boto3
 
+from boto3.dynamodb.conditions import Key
+
 AWS_REGION = os.getenv("AWS_REGION", "ap-south-1")
 
-# Local development uses the AWS CLI profile.
-# Render uses environment-based AWS credentials.
 if os.getenv("RENDER"):
     session = boto3.Session(region_name=AWS_REGION)
 else:
@@ -17,3 +17,17 @@ dynamodb = session.resource("dynamodb")
 
 tenants_table = dynamodb.Table("Tenants")
 users_table = dynamodb.Table("User")
+
+
+def get_user_by_cognito_sub(cognito_sub: str):
+    response = users_table.query(
+        IndexName="cognito_sub-index",
+        KeyConditionExpression=Key("cognito_sub").eq(cognito_sub)
+    )
+
+    items = response.get("Items", [])
+
+    if len(items) != 1:
+        return None
+
+    return items[0]
