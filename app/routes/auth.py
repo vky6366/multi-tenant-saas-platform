@@ -4,7 +4,7 @@ from authlib.integrations.starlette_client import OAuth
 from app.auth.dependencies import get_current_user as resolve_current_user
 from fastapi import Depends
 from app.auth.dependencies import get_current_user_from_token
-
+from app.auth.dependencies import require_permission
 from app.config import (
     COGNITO_CLIENT_ID,
     COGNITO_CLIENT_SECRET,
@@ -110,5 +110,16 @@ async def jwt_test(
 ):
     return {
         "message": "JWT validation successful",
+        "user": current_user
+    }
+
+@router.get("/admin-test")
+async def admin_test(
+    current_user: dict = Depends(
+        require_permission("tenant:manage")
+    )
+):
+    return {
+        "message": "Admin permission verified",
         "user": current_user
     }

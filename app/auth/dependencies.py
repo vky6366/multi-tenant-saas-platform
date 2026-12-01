@@ -2,7 +2,7 @@ from fastapi import Request, HTTPException, status
 from app.database.dynamodb import get_user_by_cognito_sub
 from fastapi import Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-
+from app.auth.permissions import has_permission
 from app.auth.jwt import verify_cognito_access_token
 bearer_scheme = HTTPBearer()
 
@@ -72,3 +72,21 @@ async def get_current_user_from_token(
         "tenant_id": user["tenant_id"],
         "role": user["role"]
     }
+
+
+def require_permission(permission: str):
+
+    async def permission_checker(
+        current_user: dict = Depends(get_current_user_from_token)
+    ):
+        role = current_user["role"]
+
+        if not has_permission(role, permission):
+            raise HTTPException(
+                status_code=403,
+                detail="You do not have permission to perform this action"
+            )
+
+        return current_user
+
+    return permission_checker

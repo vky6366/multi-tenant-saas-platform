@@ -1,5 +1,20 @@
-
-.env
+# Python
 .venv/
 __pycache__/
-*.pyc
+*.py[cod]
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+
+# Logs and test files
+*.log
+.pytest_cache/
+
+# AWS credentials
+.aws/
