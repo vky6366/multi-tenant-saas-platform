@@ -1,1 +1,9 @@
-
+fastapi
+boto3
+authlib
+itsdangerous
+python-dotenv
+httpx
+PyJWT[crypto]
+email-validator
+uvicorn[standard]
