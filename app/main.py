@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from starlette.middleware.sessions import SessionMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.config import APP_SESSION_SECRET
 from app.routes import tenants, users, auth
@@ -13,7 +14,16 @@ app.add_middleware(
     SessionMiddleware,
     secret_key=APP_SESSION_SECRET,
     same_site="lax",
-    https_only=False  # Local development only
+    https_only=True
+)
+
+app.add_middleware(
+    TrustedHostMiddleware,
+    allowed_hosts=[
+        "multi-tenant-saas-platform-3.onrender.com",
+        "localhost",
+        "127.0.0.1"
+    ]
 )
 
 app.include_router(tenants.router)
