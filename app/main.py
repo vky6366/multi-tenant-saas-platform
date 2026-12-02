@@ -1,9 +1,11 @@
 from fastapi import FastAPI
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-
+from app.routes.audit import router as audit_router
 from app.config import APP_SESSION_SECRET
 from app.routes import tenants, users, auth
+from app.routes.sso import router as sso_router
+
 
 app = FastAPI(
     title="Multi-Tenant SaaS Platform",
@@ -25,11 +27,11 @@ app.add_middleware(
         "127.0.0.1"
     ]
 )
-
+app.include_router(sso_router)
 app.include_router(tenants.router)
 app.include_router(users.router)
 app.include_router(auth.router)
-
+app.include_router(audit_router)
 
 @app.get("/")
 def health_check():

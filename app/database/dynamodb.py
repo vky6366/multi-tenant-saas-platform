@@ -1,4 +1,3 @@
-
 import os
 import boto3
 from boto3.dynamodb.conditions import Key
@@ -16,11 +15,13 @@ else:
 # AWS service connections
 dynamodb = session.resource("dynamodb")
 cognito_client = session.client("cognito-idp")
-
+enterprise_mappings_table = dynamodb.Table(
+    "EnterpriseIdentityMappings"
+)
 # DynamoDB tables
 tenants_table = dynamodb.Table("Tenants")
 users_table = dynamodb.Table("User")
-
+audit_logs_table = dynamodb.Table("AuditLogs")
 
 def get_user_by_cognito_sub(cognito_sub: str):
     response = users_table.query(

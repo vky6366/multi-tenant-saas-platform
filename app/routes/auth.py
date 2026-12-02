@@ -15,6 +15,17 @@ from app.config import (
 from urllib.parse import urlencode
 from fastapi.responses import RedirectResponse
 import os
+
+from fastapi import Depends, HTTPException
+from pydantic import BaseModel, Field
+from urllib.parse import quote
+
+from app.auth.dependencies import get_current_user_with_token
+from app.services.mfa import (
+    associate_software_token,
+    verify_software_token,
+    enable_totp
+)
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 oauth = OAuth()
@@ -37,10 +48,16 @@ oauth.register(
         f"{issuer}/.well-known/openid-configuration"
     ),
     client_kwargs={
-        "scope": "openid email"
+        "scope": "openid email profile aws.cognito.signin.user.admin"
     }
 )
 
+class MFAVerifyRequest(BaseModel):
+    code: str = Field(
+        min_length=6,
+        max_length=6,
+        pattern=r"^[0-9]{6}$"
+    )
 
 @router.get("/login")
 async def login(request: Request):
@@ -57,6 +74,7 @@ async def login(request: Request):
     return response
 
 
+
 @router.get("/callback")
 async def auth_callback(request: Request):
 
@@ -69,35 +87,37 @@ async def auth_callback(request: Request):
             "error": "Unable to retrieve authenticated user information"
         }
 
-    # Store only minimal user information in the session.
+    # Store minimal identity information in session.
     request.session["user"] = {
         "sub": user["sub"],
-        "email": user.get("email")
+        "email": user.get("email"),
+        "entra_tid": user.get("custom:entra_tid")
     }
+    print("ID TOKEN:")
+    print(token.get("id_token"))
 
+    print("\nACCESS TOKEN:")
+    print(token.get("access_token"))
     return {
         "message": "Authentication successful",
         "user": {
             "sub": user["sub"],
-            "email": user.get("email")
-        },
-        "access_token": token["access_token"]
-    }   
+            "email": user.get("email"),
+            "entra_tid": user.get("custom:entra_tid")
+        }
+    }
+
 
 
 @router.get("/me")
-async def get_current_user(request: Request):
-
-    user = request.session.get("user")
-
-    if not user:
-        return {
-            "authenticated": False
-        }
-
+async def get_my_profile(
+    current_user: dict = Depends(require_permission("profile:read"))
+):
     return {
-        "authenticated": True,
-        "user": user
+        "user_id": current_user["user_id"],
+        "email": current_user["email"],
+        "tenant_id": current_user["tenant_id"],
+        "role": current_user["role"]
     }
 
 
@@ -144,3 +164,91 @@ async def admin_test(
         "message": "Admin permission verified",
         "user": current_user
     }
+
+@router.post("/mfa/setup")
+async def setup_mfa(
+    auth: dict = Depends(get_current_user_with_token)
+):
+    user = auth["user"]
+    access_token = auth["access_token"]
+
+    try:
+        response = associate_software_token(access_token)
+
+        secret = response["SecretCode"]
+        issuer = "MultiTenant SaaS"
+
+        account = quote(user["email"], safe="")
+        issuer_encoded = quote(issuer, safe="")
+
+        otpauth_uri = (
+            f"otpauth://totp/{issuer_encoded}:{account}"
+            f"?secret={secret}"
+            f"&issuer={issuer_encoded}"
+            f"&algorithm=SHA1&digits=6&period=30"
+        )
+
+        return {
+            "message": "MFA setup initiated",
+            "secret": secret,
+            "otpauth_uri": otpauth_uri
+        }
+
+    except Exception:
+        raise HTTPException(
+            status_code=400,
+            detail="Could not initiate MFA setup"
+        )
+
+@router.post("/mfa/verify")
+async def verify_mfa(
+    request: MFAVerifyRequest,
+    auth: dict = Depends(get_current_user_with_token)
+):
+    access_token = auth["access_token"]
+
+    try:
+        response = verify_software_token(
+            access_token,
+            request.code
+        )
+
+        if response.get("Status") != "SUCCESS":
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid verification code"
+            )
+
+        enable_totp(access_token)
+
+        return {
+            "message": "MFA enabled successfully"
+        }
+
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(
+            status_code=400,
+            detail="MFA verification failed"
+        )
+
+@router.get("/login/entra")
+async def login_with_entra(request: Request):
+    redirect_uri = COGNITO_CALLBACK_URL
+
+    return await oauth.cognito.authorize_redirect(
+        request,
+        redirect_uri,
+        identity_provider="MicrosoftEntraID"
+    )
+
+@router.get("/login/google")
+async def login_with_google(request: Request):
+    redirect_uri = COGNITO_CALLBACK_URL
+
+    return await oauth.cognito.authorize_redirect(
+        request,
+        redirect_uri,
+        identity_provider="Google"
+    )

@@ -34,7 +34,8 @@ ROLE_PERMISSIONS = {
         "users:update",
         "users:delete",
         "roles:assign",
-        "tenant:manage"
+        "tenant:manage",
+        "audit:read"
     ]
 }
 

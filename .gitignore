@@ -18,3 +18,8 @@ __pycache__/
 
 # AWS credentials
 .aws/
+
+check.py
+check_jwt.py
+creds.txt
+test_user_lookup.py

@@ -17,7 +17,7 @@ from app.services.cognito import (
 from app.database.dynamodb import cognito_client
 from botocore.exceptions import ClientError
 from app.config import COGNITO_USER_POOL_ID
-
+from app.services.audit import log_audit_event
 router = APIRouter(tags=["Users"])
 
 
@@ -92,7 +92,6 @@ def create_user(
         "created_at": datetime.now(timezone.utc).isoformat()
     }
 
-    # Save application user record
     try:
         users_table.put_item(
             Item=item,
@@ -100,14 +99,23 @@ def create_user(
         )
     except Exception:
         try:
-            delete_cognito_user(str(user.email))
-        except Exception:
-            pass
+            delete_cognito_user(cognito_user["username"])
+        except Exception as cleanup_error:
+            print("Cognito cleanup failed:", cleanup_error)
 
         raise HTTPException(
             status_code=500,
             detail="User record creation failed"
         )
+
+    # Record only after successful user creation
+    log_audit_event(
+        tenant_id=tenant_id,
+        actor=current_user,
+        action="USER_INVITED",
+        resource_type="USER",
+        resource_id=user_id
+    )
 
     return {
         "message": "Invitation sent successfully",
@@ -181,13 +189,11 @@ def deactivate_user(
 
     target_user = get_tenant_user(user_id, tenant_id)
 
-    # Update DynamoDB first: API access is blocked immediately.
+    # 1. Update DynamoDB
     users_table.update_item(
         Key={"user_id": user_id},
         UpdateExpression="SET #status = :status",
-        ExpressionAttributeNames={
-            "#status": "status"
-        },
+        ExpressionAttributeNames={"#status": "status"},
         ExpressionAttributeValues={
             ":status": "INACTIVE",
             ":tenant": tenant_id
@@ -195,7 +201,7 @@ def deactivate_user(
         ConditionExpression="tenant_id = :tenant"
     )
 
-    # Disable Cognito account.
+    # 2. Disable Cognito
     try:
         cognito_client.admin_disable_user(
             UserPoolId=COGNITO_USER_POOL_ID,
@@ -203,17 +209,25 @@ def deactivate_user(
         )
     except ClientError as e:
         print("Cognito Error:", e.response["Error"])
-
         raise HTTPException(
             status_code=502,
-            detail="User blocked in the application, but Cognito disable failed"
+            detail="User blocked in application, but Cognito disable failed"
         )
 
+    # 3. Record successful operation
+    log_audit_event(
+        tenant_id=tenant_id,
+        actor=current_user,
+        action="USER_DEACTIVATED",
+        resource_type="USER",
+        resource_id=user_id
+    )
+
     return {
-        "message": "User deactivated successfully",
-        "user_id": user_id,
-        "status": "INACTIVE"
-    }
+            "message": "User deactivated successfully",
+            "user_id": user_id,
+            "status": "INACTIVE"
+        }
 
 
 @router.patch("/users/{user_id}/activate")
@@ -236,6 +250,14 @@ def activate_user(
             status_code=502,
             detail="Unable to enable Cognito account"
         )
+
+    log_audit_event(
+    tenant_id=tenant_id,
+    actor=current_user,
+    action="USER_ACTIVATED",
+    resource_type="USER",
+    resource_id=user_id
+    )
 
     # Activate application user.
     try:

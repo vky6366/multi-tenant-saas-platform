@@ -74,6 +74,35 @@ async def get_current_user_from_token(
     }
 
 
+async def get_current_user_with_token(
+    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme)
+):
+    token = credentials.credentials
+
+    claims = verify_cognito_access_token(token)
+
+    user = get_user_by_cognito_sub(claims["sub"])
+
+    if not user or user.get("status") != "ACTIVE":
+        raise HTTPException(
+            status_code=403,
+            detail="User is not authorized"
+        )
+
+    current_user = {
+        "user_id": user["user_id"],
+        "email": user["email"],
+        "tenant_id": user["tenant_id"],
+        "role": user["role"]
+    }
+
+    return {
+        "user": current_user,
+        "access_token": token
+    }
+
+
+
 def require_permission(permission: str):
 
     async def permission_checker(
