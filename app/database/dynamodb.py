@@ -1,6 +1,6 @@
+
 import os
 import boto3
-
 from boto3.dynamodb.conditions import Key
 
 AWS_REGION = os.getenv("AWS_REGION", "ap-south-1")
@@ -13,8 +13,11 @@ else:
         region_name=AWS_REGION
     )
 
+# AWS service connections
 dynamodb = session.resource("dynamodb")
+cognito_client = session.client("cognito-idp")
 
+# DynamoDB tables
 tenants_table = dynamodb.Table("Tenants")
 users_table = dynamodb.Table("User")
 

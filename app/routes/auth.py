@@ -12,9 +12,17 @@ from app.config import (
     COGNITO_CALLBACK_URL
 )
 
+from urllib.parse import urlencode
+from fastapi.responses import RedirectResponse
+import os
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 oauth = OAuth()
+COGNITO_DOMAIN = os.getenv("COGNITO_DOMAIN")
+
+import logging
+
+logger = logging.getLogger(__name__)
 
 issuer = (
     f"https://cognito-idp.ap-south-1.amazonaws.com/"
@@ -36,11 +44,17 @@ oauth.register(
 
 @router.get("/login")
 async def login(request: Request):
-
-    return await oauth.cognito.authorize_redirect(
+    response = await oauth.cognito.authorize_redirect(
         request,
         COGNITO_CALLBACK_URL
     )
+
+    logger.info(
+        "LOGIN: session_keys=%s",
+        list(request.session.keys())
+    )
+
+    return response
 
 
 @router.get("/callback")
@@ -89,11 +103,18 @@ async def get_current_user(request: Request):
 
 @router.get("/logout")
 async def logout(request: Request):
-
+    # Clear FastAPI session
     request.session.clear()
 
-    return RedirectResponse("/")
+    # Cognito logout URL
+    params = urlencode({
+        "client_id": COGNITO_CLIENT_ID,
+        "logout_uri": "http://localhost:8000/"
+    })
 
+    logout_url = f"{COGNITO_DOMAIN}/logout?{params}"
+
+    return RedirectResponse(logout_url)
 
 @router.get("/profile")
 async def get_profile(
