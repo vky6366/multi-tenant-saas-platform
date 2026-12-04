@@ -119,3 +119,37 @@ def require_permission(permission: str):
         return current_user
 
     return permission_checker
+
+
+async def require_platform_admin(
+    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme)
+):
+    # 1. Verify the Cognito access token
+    claims = verify_cognito_access_token(credentials.credentials)
+
+    # 2. Check the trusted Cognito group claim
+    groups = claims.get("cognito:groups", [])
+
+    if "PlatformAdmins" not in groups:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Platform administrator access required"
+        )
+
+    # 3. Find the user in our database
+    user = get_user_by_cognito_sub(claims["sub"])
+
+    if not user or user.get("status") != "ACTIVE":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="User is not authorized"
+        )
+
+    # 4. Return trusted identity and tenant information
+    return {
+        "user_id": user["user_id"],
+        "email": user["email"],
+        "tenant_id": user["tenant_id"],
+        "role": user["role"],
+        "is_platform_admin": True
+    }

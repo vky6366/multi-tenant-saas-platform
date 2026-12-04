@@ -26,6 +26,7 @@ from app.services.mfa import (
     verify_software_token,
     enable_totp
 )
+from app.auth.jwt import verify_cognito_access_token
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 oauth = OAuth()
@@ -75,37 +76,43 @@ async def login(request: Request):
 
 
 
+
 @router.get("/callback")
 async def auth_callback(request: Request):
-
     token = await oauth.cognito.authorize_access_token(request)
 
     user = token.get("userinfo")
 
     if not user:
-        return {
-            "error": "Unable to retrieve authenticated user information"
-        }
+        raise HTTPException(
+            status_code=401,
+            detail="Unable to retrieve authenticated user information"
+        )
 
-    # Store minimal identity information in session.
     request.session["user"] = {
         "sub": user["sub"],
         "email": user.get("email"),
         "entra_tid": user.get("custom:entra_tid")
     }
-    print("ID TOKEN:")
-    print(token.get("id_token"))
 
-    print("\nACCESS TOKEN:")
-    print(token.get("access_token"))
+    # Validate access token and inspect trusted group claims.
+    claims = verify_cognito_access_token(token["access_token"])
+    if os.getenv("APP_ENV") == "dev":
+        with open(".local_access_token", "w") as f:
+            f.write(token["access_token"])
+
     return {
         "message": "Authentication successful",
         "user": {
             "sub": user["sub"],
             "email": user.get("email"),
             "entra_tid": user.get("custom:entra_tid")
-        }
+        },
+        "platform_admin": (
+            "PlatformAdmins" in claims.get("cognito:groups", [])
+        )
     }
+
 
 
 
