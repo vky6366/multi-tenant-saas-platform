@@ -31,3 +31,14 @@ jobs:
       - name: Check Python syntax
         run: |
           python -m compileall -q app
+
+    deployment-check:
+      runs-on: ubuntu-latest
+      needs: validate
+
+      steps:
+        - name: Verify Render deployment
+          run: |
+            curl --fail --silent --show-error \
+              --max-time 30 \
+              https://multi-tenant-saas-platform-3.onrender.com/health
