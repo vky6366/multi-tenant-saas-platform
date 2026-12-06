@@ -26,4 +26,4 @@ test_user_lookup.py
 seed.py
 test_seed.py
 .local_access_token
-tests/
+
