@@ -1,12 +1,9 @@
 
-import os
 import hashlib
 from datetime import datetime, timezone
 
+import app.config as app_config
 from app.database.dynamodb import feature_flags_table
-
-
-APP_ENV = os.getenv("APP_ENV", "dev")
 
 
 def get_user_rollout_bucket(
@@ -34,7 +31,7 @@ def evaluate_feature_flag(
     flag_key: str,
     tenant_id: str | None = None,
     user_id: str | None = None,
-    environment: str = APP_ENV
+    environment: str | None = None
 ) -> bool:
     """
     Evaluate a feature flag.
@@ -50,13 +47,17 @@ def evaluate_feature_flag(
     if not flag_key:
         return False
 
+    resolved_environment = (
+        app_config.APP_ENV if environment is None else environment
+    )
+
     scopes = []
 
     if tenant_id:
         scopes.append(f"TENANT#{tenant_id}")
 
-    if environment:
-        scopes.append(f"ENV#{environment}")
+    if resolved_environment:
+        scopes.append(f"ENV#{resolved_environment}")
 
     scopes.append("GLOBAL")
 

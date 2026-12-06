@@ -1,14 +1,16 @@
-
 import base64
 import json
+import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Query
 from boto3.dynamodb.conditions import Key
+from botocore.exceptions import ClientError
+from fastapi import APIRouter, Depends, HTTPException, Query
 
-from app.database.dynamodb import audit_logs_table, tenants_table
 from app.auth.dependencies import require_permission
+from app.database.dynamodb import audit_logs_table, tenants_table
 
 router = APIRouter(tags=["Audit Logs"])
+logger = logging.getLogger(__name__)
 
 
 @router.get("/tenants/{tenant_id}/audit-logs")
@@ -43,18 +45,28 @@ def get_audit_logs(
         "Limit": limit
     }
 
-    # Decode pagination token
+    # Decode and strictly validate pagination token key shape and types
     if next_token:
         try:
             decoded = base64.urlsafe_b64decode(
                 next_token.encode("utf-8")
             )
-            last_key = json.loads(decoded)
+            last_key = json.loads(decoded.decode("utf-8"))
 
-            if last_key.get("tenant_id") != tenant_id:
-                raise ValueError("Invalid tenant in pagination token")
+            if (
+                not isinstance(last_key, dict)
+                or set(last_key.keys()) != {"tenant_id", "event_id"}
+                or not isinstance(last_key.get("tenant_id"), str)
+                or not isinstance(last_key.get("event_id"), str)
+                or not last_key["event_id"].strip()
+                or last_key["tenant_id"] != tenant_id
+            ):
+                raise ValueError("Invalid pagination token key shape")
 
-            query_params["ExclusiveStartKey"] = last_key
+            query_params["ExclusiveStartKey"] = {
+                "tenant_id": last_key["tenant_id"],
+                "event_id": last_key["event_id"],
+            }
 
         except Exception:
             raise HTTPException(
@@ -62,7 +74,24 @@ def get_audit_logs(
                 detail="Invalid pagination token"
             )
 
-    response = audit_logs_table.query(**query_params)
+    try:
+        response = audit_logs_table.query(**query_params)
+    except ClientError as exc:
+        error_code = exc.response.get("Error", {}).get("Code")
+        if error_code == "ValidationException":
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid pagination token"
+            )
+        logger.error(
+            "Audit logs query failed: code=%s tenant_id=%s",
+            error_code,
+            tenant_id,
+        )
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to retrieve audit logs"
+        )
 
     # Encode next pagination token
     last_evaluated_key = response.get("LastEvaluatedKey")
@@ -75,7 +104,7 @@ def get_audit_logs(
 
     return {
         "tenant_id": tenant_id,
-        "count": len(response["Items"]),
-        "audit_logs": response["Items"],
+        "count": len(response.get("Items", [])),
+        "audit_logs": response.get("Items", []),
         "next_token": encoded_token
     }

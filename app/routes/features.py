@@ -208,7 +208,19 @@ async def remove_feature_flag(
         )
 
     except ClientError as exc:
-        if exc.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+        error_code = exc.response.get("Error", {}).get("Code")
+        reasons = exc.response.get("CancellationReasons", [])
+        is_conditional_conflict = (
+            error_code == "ConditionalCheckFailedException"
+            or (
+                error_code == "TransactionCanceledException"
+                and any(
+                    reason.get("Code") == "ConditionalCheckFailed"
+                    for reason in reasons
+                )
+            )
+        )
+        if is_conditional_conflict:
             raise HTTPException(
                 409,
                 "Feature flag removal was already processed"

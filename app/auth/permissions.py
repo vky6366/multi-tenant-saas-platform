@@ -1,28 +1,25 @@
 # Role-to-permission mapping
 
 ROLE_PERMISSIONS = {
-    "BASIC": [
+    "BASIC": frozenset({
         "profile:read",
-        "profile:update"
-    ],
-
-    "PRO": [
+        "profile:update",
+    }),
+    "PRO": frozenset({
         "profile:read",
         "profile:update",
         "reports:read",
-        "features:basic"
-    ],
-
-    "ADVANCED": [
+        "features:basic",
+    }),
+    "ADVANCED": frozenset({
         "profile:read",
         "profile:update",
         "reports:read",
         "reports:export",
         "features:basic",
-        "features:advanced"
-    ],
-
-    "ADMIN": [
+        "features:advanced",
+    }),
+    "ADMIN": frozenset({
         "profile:read",
         "profile:update",
         "reports:read",
@@ -35,8 +32,8 @@ ROLE_PERMISSIONS = {
         "users:delete",
         "roles:assign",
         "tenant:manage",
-        "audit:read"
-    ]
+        "audit:read",
+    }),
 }
 
 

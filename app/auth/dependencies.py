@@ -1,62 +1,73 @@
-from fastapi import Request, HTTPException, status
-from app.database.dynamodb import get_user_by_cognito_sub
-from fastapi import Depends
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from app.auth.permissions import has_permission
+from fastapi import Depends, HTTPException, Request, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
 from app.auth.jwt import verify_cognito_access_token
-bearer_scheme = HTTPBearer()
+from app.auth.permissions import has_permission
+from app.database.dynamodb import get_user_by_cognito_sub
+from app.services.session_store import session_store
 
-async def get_current_user(request: Request):
-    # 1. Get authenticated identity from server-side session
-    session_user = request.session.get("user")
-
-    if not session_user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Not authenticated"
-        )
-
-    cognito_sub = session_user.get("sub")
-
-    if not cognito_sub:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid session"
-        )
-
-    # 2. Find the user in DynamoDB
-    user = get_user_by_cognito_sub(cognito_sub)
-
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="User is not associated with any tenant"
-        )
-
-    # 3. Check user status
-    if user.get("status") != "ACTIVE":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="User account is inactive"
-        )
-
-    # 4. Return trusted user and tenant information
-    return {
-        "user_id": user["user_id"],
-        "email": user["email"],
-        "tenant_id": user["tenant_id"],
-        "role": user["role"]
-    }
+bearer_scheme = HTTPBearer(auto_error=False)
 
 
+def _resolve_token_and_claims(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None
+) -> tuple[str, dict, str | None]:
+    """Resolve and verify JWT from Bearer header or server-side BFF session."""
+    raw_auth_header = request.headers.get("authorization")
+    if raw_auth_header is not None:
+        if (
+            credentials is None
+            or credentials.scheme.lower() != "bearer"
+            or not credentials.credentials
+            or not credentials.credentials.strip()
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid authorization header"
+            )
+        token = credentials.credentials
+        claims = verify_cognito_access_token(token)
+        return token, claims, None
+
+    if credentials is not None and credentials.credentials:
+        token = credentials.credentials
+        claims = verify_cognito_access_token(token)
+        return token, claims, None
+
+    if "session" in request.scope:
+        sid = request.session.get("sid")
+        bff_session = session_store.get(sid)
+        if bff_session is not None:
+            claims = verify_cognito_access_token(bff_session.access_token)
+            if claims.get("sub") != bff_session.sub:
+                session_store.delete(sid)
+                request.session.clear()
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Invalid session"
+                )
+            return bff_session.access_token, claims, sid
+
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Not authenticated"
+    )
 
 
+async def get_current_user(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme)
+):
+    """Unified authenticated user resolver (Bearer JWT or active BFF session)."""
+    return await get_current_user_from_token(request, credentials)
 
 
 async def get_current_user_from_token(
-    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme)
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme)
 ):
-    claims = verify_cognito_access_token(credentials.credentials)
+    _, claims, _ = _resolve_token_and_claims(request, credentials)
 
     user = get_user_by_cognito_sub(claims["sub"])
 
@@ -75,11 +86,10 @@ async def get_current_user_from_token(
 
 
 async def get_current_user_with_token(
-    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme)
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme)
 ):
-    token = credentials.credentials
-
-    claims = verify_cognito_access_token(token)
+    token, claims, sid = _resolve_token_and_claims(request, credentials)
 
     user = get_user_by_cognito_sub(claims["sub"])
 
@@ -98,9 +108,9 @@ async def get_current_user_with_token(
 
     return {
         "user": current_user,
-        "access_token": token
+        "access_token": token,
+        "session_id": sid
     }
-
 
 
 def require_permission(permission: str):
@@ -122,10 +132,11 @@ def require_permission(permission: str):
 
 
 async def require_platform_admin(
-    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme)
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme)
 ):
-    # 1. Verify the Cognito access token
-    claims = verify_cognito_access_token(credentials.credentials)
+    # 1. Verify the Cognito access token (Bearer or BFF session)
+    _, claims, _ = _resolve_token_and_claims(request, credentials)
 
     # 2. Check the trusted Cognito group claim
     groups = claims.get("cognito:groups", [])
@@ -152,4 +163,28 @@ async def require_platform_admin(
         "tenant_id": user["tenant_id"],
         "role": user["role"],
         "is_platform_admin": True
+    }
+
+
+async def get_current_user_with_platform_role(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme)
+):
+    """Resolve active user from Bearer or BFF session, including PlatformAdmins flag."""
+    _, claims, _ = _resolve_token_and_claims(request, credentials)
+    user = get_user_by_cognito_sub(claims["sub"])
+
+    if not user or user.get("status") != "ACTIVE":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="User is not authorized"
+        )
+
+    groups = claims.get("cognito:groups", [])
+    return {
+        "user_id": user["user_id"],
+        "email": user["email"],
+        "tenant_id": user["tenant_id"],
+        "role": user["role"],
+        "is_platform_admin": "PlatformAdmins" in groups
     }

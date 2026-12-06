@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Multi-Tenant SaaS Platform — Authentication</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">MT</span>
+        <div>
+          <div class="brand-title">Multi-Tenant SaaS</div>
+          <div class="brand-subtitle">Identity &amp; Access Portal</div>
+        </div>
+      </div>
+      <div id="topbar-actions" class="topbar-actions hidden">
+        <span id="session-badge" class="status-pill status-active">Session Active</span>
+        <button id="topbar-logout-btn" type="button" class="btn btn-secondary btn-sm">Sign out</button>
+      </div>
+    </header>
+
+    <main class="main-container">
+      <!-- Global Status / Error Banner -->
+      <div id="alert-banner" class="alert hidden" role="alert" aria-live="polite"></div>
+
+      <!-- Authentication Card -->
+      <section id="auth-view" class="card auth-card" aria-label="Authentication">
+        <div class="card-header">
+          <h1 id="auth-heading">Sign in to your workspace</h1>
+          <p id="auth-subheading" class="muted">
+            Secure session authentication managed automatically by the backend.
+          </p>
+        </div>
+
+        <!-- Mode Switcher (Sign In vs Accept Invitation) -->
+        <div id="auth-tabs" class="tabs" role="tablist">
+          <button
+            id="tab-signin"
+            type="button"
+            class="tab active"
+            role="tab"
+            aria-selected="true"
+          >
+            Sign In
+          </button>
+          <button
+            id="tab-invite"
+            type="button"
+            class="tab"
+            role="tab"
+            aria-selected="false"
+          >
+            Accept Invitation
+          </button>
+        </div>
+
+        <!-- Standard Password Sign-In Form -->
+        <form id="signin-form" class="auth-form" novalidate>
+          <div class="form-group">
+            <label for="signin-username">Email or username</label>
+            <input
+              id="signin-username"
+              name="username"
+              type="text"
+              autocomplete="username"
+              placeholder="you@company.com"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="signin-password">Password</label>
+            <input
+              id="signin-password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              placeholder="Enter your password"
+              required
+            />
+          </div>
+
+          <button id="signin-submit-btn" type="submit" class="btn btn-primary btn-full">
+            Sign in
+          </button>
+
+          <div class="divider"><span>or continue with</span></div>
+
+          <div class="sso-grid">
+            <a href="/auth/login/entra" class="btn btn-outline">
+              Microsoft Entra ID
+            </a>
+            <a href="/auth/login/google" class="btn btn-outline">
+              Google
+            </a>
+          </div>
+
+          <div class="hosted-ui-row">
+            <a href="/auth/login" class="text-link">Use Cognito Hosted UI</a>
+          </div>
+        </form>
+
+        <!-- Invitation Temporary Password Form -->
+        <form id="invite-form" class="auth-form hidden" novalidate>
+          <div class="form-group">
+            <label for="invite-username">Email or username</label>
+            <input
+              id="invite-username"
+              name="username"
+              type="text"
+              autocomplete="username"
+              placeholder="you@company.com"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="invite-temp-password">Temporary password</label>
+            <input
+              id="invite-temp-password"
+              name="temporary_password"
+              type="password"
+              autocomplete="one-time-code"
+              placeholder="Enter temporary password from email"
+              required
+            />
+          </div>
+
+          <button id="invite-submit-btn" type="submit" class="btn btn-primary btn-full">
+            Verify invitation
+          </button>
+        </form>
+
+        <!-- New Password Challenge Form (NEW_PASSWORD_REQUIRED) -->
+        <form id="new-password-form" class="auth-form hidden" novalidate>
+          <p class="step-note">
+            Please set a permanent password to activate your account.
+          </p>
+          <div class="form-group">
+            <label for="new-password-input">New password</label>
+            <input
+              id="new-password-input"
+              name="new_password"
+              type="password"
+              autocomplete="new-password"
+              minlength="8"
+              placeholder="Minimum 8 characters"
+              required
+            />
+          </div>
+          <div class="form-group">
+            <label for="confirm-password-input">Confirm new password</label>
+            <input
+              id="confirm-password-input"
+              name="confirm_password"
+              type="password"
+              autocomplete="new-password"
+              minlength="8"
+              placeholder="Re-enter your new password"
+              required
+            />
+          </div>
+          <div class="button-row">
+            <button id="new-password-submit-btn" type="submit" class="btn btn-primary">
+              Set password &amp; continue
+            </button>
+            <button id="new-password-cancel-btn" type="button" class="btn btn-secondary">
+              Back
+            </button>
+          </div>
+        </form>
+
+        <!-- MFA Verification Challenge Form (SOFTWARE_TOKEN_MFA) -->
+        <form id="mfa-challenge-form" class="auth-form hidden" novalidate>
+          <p class="step-note">
+            Enter the 6-digit verification code from your authenticator app.
+          </p>
+          <div class="form-group">
+            <label for="mfa-code-input">Authenticator code</label>
+            <input
+              id="mfa-code-input"
+              name="code"
+              type="text"
+              inputmode="numeric"
+              pattern="[0-9]{6}"
+              maxlength="6"
+              autocomplete="one-time-code"
+              placeholder="123456"
+              required
+            />
+          </div>
+          <div class="button-row">
+            <button id="mfa-submit-btn" type="submit" class="btn btn-primary">
+              Verify code
+            </button>
+            <button id="mfa-cancel-btn" type="button" class="btn btn-secondary">
+              Back
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Authenticated Dashboard -->
+      <section id="dashboard-view" class="dashboard hidden" aria-label="Dashboard">
+        <div class="card">
+          <div class="card-header row-between">
+            <div>
+              <h1>Workspace Dashboard</h1>
+              <p class="muted">Authenticated identity resolved from <code>/users/me</code>.</p>
+            </div>
+            <button id="dashboard-refresh-btn" type="button" class="btn btn-secondary btn-sm">
+              Refresh profile
+            </button>
+          </div>
+
+          <div class="info-grid">
+            <div class="info-tile">
+              <span class="info-label">User email</span>
+              <span id="dash-email" class="info-value">—</span>
+            </div>
+            <div class="info-tile">
+              <span class="info-label">Tenant ID</span>
+              <span id="dash-tenant" class="info-value mono">—</span>
+            </div>
+            <div class="info-tile">
+              <span class="info-label">Assigned role</span>
+              <span id="dash-role" class="info-value">—</span>
+            </div>
+            <div class="info-tile">
+              <span class="info-label">Authentication status</span>
+              <span id="dash-auth-status" class="info-value">—</span>
+            </div>
+            <div class="info-tile">
+              <span class="info-label">MFA status</span>
+              <span id="dash-mfa-status" class="info-value">—</span>
+            </div>
+            <div class="info-tile">
+              <span class="info-label">Session token refresh</span>
+              <span id="dash-refresh-status" class="info-value">Automatic (HttpOnly BFF)</span>
+            </div>
+          </div>
+
+          <div class="dashboard-actions">
+            <button id="dashboard-logout-btn" type="button" class="btn btn-danger">
+              Sign out &amp; revoke session
+            </button>
+          </div>
+        </div>
+
+        <!-- Optional MFA Enrollment Panel -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Authenticator MFA Setup</h2>
+            <p class="muted">
+              Enroll or verify TOTP MFA using your authenticated backend session.
+            </p>
+          </div>
+
+          <div id="mfa-setup-controls">
+            <button id="mfa-setup-start-btn" type="button" class="btn btn-outline">
+              Set up TOTP MFA
+            </button>
+          </div>
+
+          <form id="mfa-enroll-form" class="auth-form hidden" novalidate>
+            <p class="step-note">
+              Add this setup key to your authenticator app, then enter the 6-digit code to enable MFA.
+            </p>
+            <div class="form-group">
+              <label for="mfa-secret-display">TOTP Setup Key</label>
+              <input id="mfa-secret-display" type="text" readonly />
+            </div>
+            <div class="form-group">
+              <label for="mfa-enroll-code">Verification code</label>
+              <input
+                id="mfa-enroll-code"
+                type="text"
+                inputmode="numeric"
+                pattern="[0-9]{6}"
+                maxlength="6"
+                placeholder="123456"
+                required
+              />
+            </div>
+            <button id="mfa-enroll-submit-btn" type="submit" class="btn btn-primary">
+              Enable MFA
+            </button>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>
