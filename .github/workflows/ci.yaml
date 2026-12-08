@@ -55,4 +55,7 @@ jobs:
         run: |
           curl --fail --silent --show-error \
             --max-time 30 \
-            https://multi-tenant-saas-platform-3.onrender.com/health
+            --retry 6 \
+            --retry-delay 15 \
+            --retry-all-errors \
+            https://multi-tenant-saas-platform-1-hzc9.onrender.com/health

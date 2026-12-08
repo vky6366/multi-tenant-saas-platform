@@ -557,6 +557,30 @@ class AuthLifecycleTests(unittest.TestCase):
         self.assertIn("text/html", ui_resp.headers["content-type"])
         self.assertIn("AuthService", ui_resp.text + self.client.get("/static/auth.js").text)
 
+        # Render hostname allowed; untrusted hosts rejected; wildcards ignored
+        render_health = TestClient(
+            app,
+            base_url="https://multi-tenant-saas-platform-1-hzc9.onrender.com",
+        ).get("/health")
+        self.assertEqual(render_health.status_code, 200)
+        self.assertEqual(
+            TestClient(app, base_url="https://evil.example.com").get("/health").status_code,
+            400,
+        )
+
+        from app.main import _build_allowed_hosts
+
+        with patch.dict(
+            os.environ,
+            {"RENDER_EXTERNAL_HOSTNAME": "custom-app.onrender.com", "ALLOWED_HOSTS": "*,bad.*.com,app.example.com"},
+        ):
+            hosts = _build_allowed_hosts()
+            self.assertIn("multi-tenant-saas-platform-1-hzc9.onrender.com", hosts)
+            self.assertIn("custom-app.onrender.com", hosts)
+            self.assertIn("app.example.com", hosts)
+            self.assertNotIn("*", hosts)
+            self.assertNotIn("bad.*.com", hosts)
+
     def test_14_dev_refresh_interval_disabled_in_production_and_logged_safely(self):
         from app.config import get_dev_refresh_interval_seconds
 

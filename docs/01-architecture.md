@@ -12,7 +12,7 @@ It serves both:
 
 Requests traverse middleware in outer-to-inner execution order defined in [`app/main.py`](../app/main.py):
 
-1. **`TrustedHostMiddleware`**: Restricts `Host` header to `multi-tenant-saas-platform-3.onrender.com`, `localhost`, and `127.0.0.1`.
+1. **`TrustedHostMiddleware`**: Restricts `Host` header to `multi-tenant-saas-platform-1-hzc9.onrender.com`, `localhost`, `127.0.0.1`, plus optional `RENDER_EXTERNAL_HOSTNAME` / `ALLOWED_HOSTS` (rejecting wildcards).
 2. **`SessionMiddleware`**: Signs/verifies the `HttpOnly`, `SameSite=lax` cookie using `APP_SESSION_SECRET` with `https_only=(APP_ENV == "production")`.
 3. **`CSRFMiddleware`**: Enforces `X-CSRF-Token` validation on cookie-authenticated `POST`, `PUT`, `PATCH`, and `DELETE` requests (exempting pre-auth entrypoints and valid non-empty Bearer requests).
 4. **FastAPI Routers & Dependencies**: Enforces JWT signature/claims verification ([`app/auth/jwt.py`](../app/auth/jwt.py)), active DynamoDB user validation ([`app/auth/dependencies.py`](../app/auth/dependencies.py)), RBAC permissions ([`app/auth/permissions.py`](../app/auth/permissions.py)), and tenant ownership.

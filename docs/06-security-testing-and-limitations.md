@@ -20,7 +20,7 @@
 2. **Cross-Service Eventual Consistency (Cognito vs DynamoDB):**
    - AWS does not provide distributed ACID transactions spanning Cognito and DynamoDB. `activate_user` and `deactivate_user` execute Cognito changes and DynamoDB atomic transactions sequentially: `deactivate_user` blocks DynamoDB + writes `USER_DEACTIVATED` first so authorization revokes immediately even if Cognito disable fails (`502` + `USER_COGNITO_DISABLE_FAILED` audit), while `activate_user` enables Cognito first and leaves DynamoDB `INACTIVE` on DynamoDB failure (`500` with no false audit). Both are safely retryable.
 3. **TrustedHost Static Allowlist / No CORS Middleware:**
-   - `TrustedHostMiddleware` in [`app/main.py`](../app/main.py) hardcodes `multi-tenant-saas-platform-3.onrender.com`, `localhost`, and `127.0.0.1`. Custom domains require updating that list, and cross-origin browser requests would require explicit `CORSMiddleware` configuration (same-origin SPA works without CORS).
+   - `TrustedHostMiddleware` in [`app/main.py`](../app/main.py) defaults to `multi-tenant-saas-platform-1-hzc9.onrender.com`, `localhost`, and `127.0.0.1` (extending via non-wildcard `RENDER_EXTERNAL_HOSTNAME` / `ALLOWED_HOSTS`). Cross-origin browser requests would require explicit `CORSMiddleware` configuration (same-origin SPA works without CORS).
 4. **External Deployment Settings Outside Git:**
    - No `render.yaml` exists in the repository; Render worker concurrency, auto-deploy triggers, TLS, secret env vars, and AWS IAM policies live outside the repo.
 5. **Pre-Existing Tracked Helper Script:**
@@ -53,6 +53,6 @@
   - Cognito JWKS URL reachable (HTTP `200`).
   - Read-only `evaluate_feature_flag` against dev `FeatureFlags` returned `False` for disabled `advanced_analytics` and fail-closed `False` for nonexistent flags.
   - Cognito pool introspection (`DescribeUserPool` / `DescribeUserPoolClient`) returned `AccessDeniedException` on `saas-dev` IAM profile (confirms `saas-dev` IAM omits admin pool read permissions, so pool callback/logout URLs could not be read programmatically).
-- **Hosted Render check (`https://multi-tenant-saas-platform-3.onrender.com`):** Timed out (`/` at 15s, `/health` at 30s) — new release candidate is not yet pushed/deployed.
+- **Hosted Render check (`https://multi-tenant-saas-platform-1-hzc9.onrender.com`):** Prior to updating `TrustedHostMiddleware`, live probes returned `400 Bad Request: Invalid host header` (confirming the updated code was deployed there and needs the `-1-hzc9.onrender.com` allowlist fix pushed).
 - **Live Interactive Auth / Multi-User Flows (`NOT RUN`):** Password+MFA login, BFF cookie login, `/users/me`, CSRF logout, and dedicated two-tenant live isolation tests require real interactive test credentials and were **NOT RUN** (no credential files read or modified).
 - **CI Execution (`NOT RUN`):** Local changes have not been pushed to GitHub; actual GitHub Actions runner execution will occur upon commit/push.

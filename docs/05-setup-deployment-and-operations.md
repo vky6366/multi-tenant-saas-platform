@@ -60,7 +60,7 @@ The repository defines two workflow jobs triggered on `push` or `pull_request` t
    - Sets non-secret CI dummy environment variables (`RENDER="1"`, test pool/client IDs, `APP_SESSION_SECRET`) and runs `python -m unittest discover -s tests -v`.
 2. **`deployment-check`** (`needs: validate`, `if: github.event_name == 'push' && github.ref == 'refs/heads/main'`):
    - Runs only after `validate` passes and only on pushes to `main`.
-   - Sends `curl --fail --silent --show-error --max-time 30 https://multi-tenant-saas-platform-3.onrender.com/health`.
+   - Sends `curl --fail --silent --show-error --max-time 30 --retry 6 --retry-delay 15 --retry-all-errors https://multi-tenant-saas-platform-1-hzc9.onrender.com/health` (allowing Render cold starts or post-push deployments to finish cleanly).
 
 ---
 
@@ -74,9 +74,9 @@ uvicorn app.main:app --host 0.0.0.0 --port $PORT
 *(Do not set `--workers > 1` or `WEB_CONCURRENCY > 1` until `session_store.py` is migrated to DynamoDB TTL or Redis.)*
 
 ### Render Configuration Checklist
-- **Allowed Hosts:** Ensure the deployed hostname matches [`app/main.py`](../app/main.py) `TrustedHostMiddleware` (`multi-tenant-saas-platform-3.onrender.com`).
+- **Allowed Hosts:** Ensure the deployed hostname matches [`app/main.py`](../app/main.py) `TrustedHostMiddleware` (`multi-tenant-saas-platform-1-hzc9.onrender.com`, or via `RENDER_EXTERNAL_HOSTNAME` / `ALLOWED_HOSTS`).
 - **Environment Variables:** Set `APP_ENV=production`, `RENDER=1`, a dedicated production `APP_SESSION_SECRET`, `AWS_REGION`, Cognito settings, and AWS IAM credentials (`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` or IAM role) in Render's secret environment group. Do **not** set `DEV_REFRESH_INTERVAL_SECONDS`.
-- **Cognito App Client URLs:** Verify Cognito Allowed Callback URLs include `https://multi-tenant-saas-platform-3.onrender.com/auth/callback` and Allowed Sign-out URLs include `https://multi-tenant-saas-platform-3.onrender.com/` (matching `COGNITO_LOGOUT_URI`).
+- **Cognito App Client URLs:** Verify Cognito Allowed Callback URLs include `https://multi-tenant-saas-platform-1-hzc9.onrender.com/auth/callback` and Allowed Sign-out URLs include `https://multi-tenant-saas-platform-1-hzc9.onrender.com/` (matching `COGNITO_LOGOUT_URI`).
 - **Auto-Deploy Note:** Render Auto-Deploy settings live outside Git in the Render Dashboard. Because no `render.yaml` exists in the repo, verify manually in Render Dashboard that Auto-Deploy on `main` matches your release process (manual deploy vs auto-deploy after CI).
 
 ---
