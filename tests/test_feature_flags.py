@@ -36,7 +36,7 @@ class FeatureFlagTests(unittest.TestCase):
     def setUp(self):
         session_store.clear()
         challenge_store.clear()
-        self.client = TestClient(app, base_url="http://localhost")
+        self.client = TestClient(app, base_url="https://localhost")
         self.platform_admin = {
             "user_id": "user-pa-1",
             "tenant_id": "tenant-1",

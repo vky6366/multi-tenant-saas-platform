@@ -30,7 +30,7 @@ class TenantIsolationAndActivationTests(unittest.TestCase):
     def setUp(self):
         session_store.clear()
         challenge_store.clear()
-        self.client = TestClient(app, base_url="http://localhost")
+        self.client = TestClient(app, base_url="https://localhost")
         self.tenant_a_admin = {
             "user_id": "user-admin-a",
             "tenant_id": "tenant-a",

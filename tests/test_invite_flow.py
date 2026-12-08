@@ -37,7 +37,7 @@ def _make_client_error(
 
 class InvitationFlowTests(unittest.TestCase):
     def setUp(self):
-        self.client = TestClient(app, base_url="http://localhost")
+        self.client = TestClient(app, base_url="https://localhost")
         self.pending_user = {
             "user_id": "user-123",
             "tenant_id": "tenant-abc",

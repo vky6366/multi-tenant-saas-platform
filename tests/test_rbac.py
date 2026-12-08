@@ -25,7 +25,7 @@ class RBACTests(unittest.TestCase):
     def setUp(self):
         session_store.clear()
         challenge_store.clear()
-        self.client = TestClient(app, base_url="http://localhost")
+        self.client = TestClient(app, base_url="https://localhost")
         self.tenant_id = "tenant-rbac-1"
 
     def _user_for_role(self, role: str, user_id: str | None = None) -> tuple[dict, dict]:

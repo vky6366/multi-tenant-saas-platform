@@ -36,7 +36,7 @@ class AuditPaginationAndUserLifecycleTests(unittest.TestCase):
     def setUp(self):
         session_store.clear()
         challenge_store.clear()
-        self.client = TestClient(app, base_url="http://localhost")
+        self.client = TestClient(app, base_url="https://localhost")
         self.tenant_id = "tenant-audit-1"
         self.admin_user = {
             "user_id": "user-admin-1",

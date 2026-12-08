@@ -92,7 +92,7 @@ class SsoCallbackAndProvisioningTests(unittest.TestCase):
     def setUp(self):
         session_store.clear()
         challenge_store.clear()
-        self.client = TestClient(app, base_url="http://localhost")
+        self.client = TestClient(app, base_url="https://localhost")
         self.active_user = {
             "user_id": "user-sso-active",
             "tenant_id": "tenant-entra",
@@ -125,7 +125,7 @@ class SsoCallbackAndProvisioningTests(unittest.TestCase):
         }
 
     def _create_temp_sso_client(self, claims: dict | None = None) -> tuple[TestClient, str]:
-        c = TestClient(app, base_url="http://localhost")
+        c = TestClient(app, base_url="https://localhost")
         oauth_token = {"access_token": "secret-first-time-access-token"}
         with (
             patch("app.routes.auth.oauth.cognito.authorize_access_token", new=AsyncMock(return_value=oauth_token)),

@@ -34,7 +34,7 @@ class JwtAndCsrfTests(unittest.TestCase):
     def setUp(self):
         session_store.clear()
         challenge_store.clear()
-        self.client = TestClient(app, base_url="http://localhost")
+        self.client = TestClient(app, base_url="https://localhost")
         self.active_user = {
             "user_id": "user-csrf-1",
             "tenant_id": "tenant-csrf",

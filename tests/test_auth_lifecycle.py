@@ -32,7 +32,7 @@ class AuthLifecycleTests(unittest.TestCase):
     def setUp(self):
         session_store.clear()
         challenge_store.clear()
-        self.client = TestClient(app, base_url="http://localhost")
+        self.client = TestClient(app, base_url="https://localhost")
         self.active_user = {
             "user_id": "user-active-1",
             "tenant_id": "tenant-alpha",
